@@ -25,6 +25,14 @@
   var gestao = /gestao/.test(location.pathname + location.search + location.hash);
   if (gestao) document.title = 'Gestão de vídeos';
   document.getElementById('app').src = APP + (gestao ? '?p=gestao' : location.search);
+  // Botão PT/EN da página: troca o idioma no endereço e abre de novo
+  window.addEventListener('message', function (ev) {
+    if (!/^https:\/\/([\w.-]+\.googleusercontent\.com|script\.google\.com)$/.test(ev.origin)) return;
+    var l = ev.data && ev.data.briefingLang;
+    if (l !== 'pt' && l !== 'en') return;
+    var q = new URLSearchParams(location.search); q.set('lang', l);
+    location.href = location.pathname + '?' + q.toString();
+  });
 </script>
 </body>
 </html>
