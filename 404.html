@@ -25,10 +25,35 @@
   var gestao = /gestao/.test(location.pathname + location.search + location.hash);
   if (gestao) document.title = 'Gestão de vídeos';
   document.getElementById('app').src = APP + (gestao ? '?p=gestao' : location.search);
-  // Botão PT/EN da página: troca o idioma no endereço e abre de novo
+  // Pixel da Meta (só na página do cliente, nunca na gestão)
+  var PIXEL = '1709017427423379';
+  if (!gestao && /^\d+$/.test(PIXEL)) {
+    !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+    if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
+    t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+    fbq('init', PIXEL);
+    fbq('track', 'PageView');
+  }
+  function cookie(n) { var m = document.cookie.match(new RegExp('(?:^|; )' + n + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : ''; }
+  function idsFb() {
+    var fbc = cookie('_fbc'), cl = new URLSearchParams(location.search).get('fbclid');
+    if (!fbc && cl) fbc = 'fb.1.' + Date.now() + '.' + cl;
+    return { fbp: cookie('_fbp'), fbc: fbc };
+  }
+  var EVENTOS = ['IniciouBriefing', 'Lead', 'InitiateCheckout', 'AddPaymentInfo'];
   window.addEventListener('message', function (ev) {
     if (!/^https:\/\/([\w.-]+\.googleusercontent\.com|script\.google\.com)$/.test(ev.origin)) return;
-    var l = ev.data && ev.data.briefingLang;
+    var d = ev.data || {};
+    // o briefing pede os cookies do Pixel (para a Meta reconhecer quem pagou)
+    if (d.pedirFb) { var resp = function () { try { ev.source.postMessage({ fbIds: idsFb() }, '*'); } catch (e) {} }; resp(); setTimeout(resp, 2500); return; }
+    // eventos do briefing: começou, enviou (Lead), copiou o PIX, avisou que pagou
+    if (d.briefingEvt && EVENTOS.indexOf(d.briefingEvt) >= 0 && window.fbq) {
+      var op = d.eventID ? { eventID: String(d.eventID) } : undefined;
+      fbq(d.custom ? 'trackCustom' : 'track', d.briefingEvt, d.params || {}, op);
+      return;
+    }
+    // Botão PT/EN da página: troca o idioma no endereço e abre de novo
+    var l = d.briefingLang;
     if (l !== 'pt' && l !== 'en') return;
     var q = new URLSearchParams(location.search); q.set('lang', l);
     location.href = location.pathname + '?' + q.toString();
